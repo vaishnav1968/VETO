@@ -78,6 +78,26 @@ class ArduinoProtocol:
         if not line:
             return None, None
 
+        # Support JSON message formats (from test sketches or JSON firmware)
+        if line.startswith("{") and line.endswith("}"):
+            try:
+                import json
+                data = json.loads(line)
+                m_type = data.get("type", "")
+                if m_type == "BUTTON_TEST" or m_type in ("APPROVE", "REJECT"):
+                    btn = data.get("button", "") or m_type
+                    if btn in ("APPROVE", "REJECT"):
+                        return btn, {"approval_id": data.get("approval_id", "")}
+                elif m_type == "HEARTBEAT":
+                    return "HEARTBEAT", {}
+                elif m_type == "PONG":
+                    return "PONG", {"nonce": data.get("nonce", "")}
+                elif m_type == "ESTOP":
+                    return "ESTOP", {}
+                return "JSON_STATUS", data
+            except Exception:
+                pass
+
         if line == "READY":
             return "READY", {}
         elif line == "ESTOP":
@@ -92,6 +112,8 @@ class ArduinoProtocol:
             return "VETO_ACK", {}
         elif line == "DEMO:ACK":
             return "DEMO_ACK", {}
+        elif line == "ERROR:ACK":
+            return "ERROR_ACK", {}
         elif line == "MSG:OK":
             return "MSG_ACK", {}
         elif line.startswith("APPROVE:"):
