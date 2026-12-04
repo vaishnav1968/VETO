@@ -63,7 +63,7 @@ enum SystemState : uint8_t {
 SystemState currentState = STATE_NORMAL;
 
 // Compact static buffers (strictly minimized to allow 1024-byte OLED framebuffer allocation)
-char currentApprovalId[16] = "";
+char currentApprovalId[10] = "";
 char currentOperation[10]  = "";
 char currentTarget[14]     = "";
 char currentReason[14]     = "REVIEW REQUIRED";
@@ -535,7 +535,6 @@ void checkButtons() {
         updateOLED();
         Serial.print(F("APPROVE:"));
         Serial.println(currentApprovalId);
-        Serial.flush();
       }
     }
   }
@@ -557,7 +556,6 @@ void checkButtons() {
         updateOLED();
         Serial.print(F("REJECT:"));
         Serial.println(currentApprovalId);
-        Serial.flush();
       }
     }
   }

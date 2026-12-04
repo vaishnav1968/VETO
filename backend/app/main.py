@@ -47,30 +47,18 @@ async def lifespan(app: FastAPI):
         asyncio.create_task(ws_manager.broadcast("ARDUINO_MESSAGE", {"type": msg_type, "data": data}))
         
         # Handle physical buttons
-        if msg_type in ("APPROVE", "REJECT"):
-            raw_id = data.get("approval_id", "")
-            approval_id = raw_id.strip() if isinstance(raw_id, str) else ""
-            matched_id = None
-
-            # 1. Exact match in active requests
-            if approval_id and approval_id in approval_manager._active_requests:
-                matched_id = approval_id
-            # 2. Prefix or substring match in active requests (handles truncation)
-            elif approval_id:
-                for active_id in approval_manager._active_requests.keys():
-                    if active_id.startswith(approval_id) or approval_id.startswith(active_id):
-                        matched_id = active_id
-                        break
-            # 3. Fallback: if any request is currently pending, bind to it!
-            if not matched_id and approval_manager._active_requests:
-                matched_id = next(iter(approval_manager._active_requests.keys()))
-
-            if matched_id:
-                decision = "APPROVED" if msg_type == "APPROVE" else "REJECTED"
-                logger.info(f"Physical Arduino Switch triggered! Resolving {matched_id} as {decision}")
-                asyncio.create_task(approval_manager.resolve_approval(matched_id, decision, "ARDUINO_BUTTON"))
-            else:
-                logger.warning(f"Received {msg_type} (id='{approval_id}'), but no pending approval matched.")
+        if msg_type == "APPROVE":
+            approval_id = data.get("approval_id")
+            if not approval_id and approval_manager._active_requests:
+                approval_id = next(iter(approval_manager._active_requests.keys()))
+            if approval_id:
+                asyncio.create_task(approval_manager.resolve_approval(approval_id, "APPROVED", "ARDUINO_BUTTON"))
+        elif msg_type == "REJECT":
+            approval_id = data.get("approval_id")
+            if not approval_id and approval_manager._active_requests:
+                approval_id = next(iter(approval_manager._active_requests.keys()))
+            if approval_id:
+                asyncio.create_task(approval_manager.resolve_approval(approval_id, "REJECTED", "ARDUINO_BUTTON"))
         elif msg_type == "ESTOP":
             heartbeat.trigger_emergency_stop()
             approval_manager.cancel_all_pending("EMERGENCY_STOP")
